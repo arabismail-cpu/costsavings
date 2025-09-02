@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>How We Calculate Your Savings | BigChange</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals with Blue Accent -->
+    <!-- Application Structure Plan: The application is designed as an interactive calculator explainer. A two-column layout separates user inputs from real-time outputs. The left column contains sliders for key business metrics, allowing users to intuitively adjust variables. The right column displays the results—total savings, a visual breakdown chart, and key performance indicators. This interactive dashboard structure was chosen over a static, linear document to actively engage the user. By allowing them to see the immediate impact of their changes, it demystifies the calculations and builds trust in the methodology far more effectively than reading paragraphs of text. The user flow is simple: adjust inputs on the left, see results on the right, and optionally drill down into calculation details via expandable sections. -->
+    <!-- Visualization & Content Choices: 
+        - User Inputs: Report Info -> 6 questions for the user. Goal -> Allow user interaction. Viz/Presentation -> HTML Sliders. Interaction -> Drag to change values, triggering real-time updates. Justification -> Intuitive, encourages experimentation. Library/Method -> Vanilla JS.
+        - Savings Breakdown: Report Info -> Savings from Engineer, Office, Fuel. Goal -> Compare proportions of total savings. Viz/Presentation -> Donut Chart. Interaction -> Updates on input change, hover for tooltips. Justification -> Excellent for part-to-whole comparison. Library/Method -> Chart.js (Canvas).
+        - Key Metrics (Total Savings, etc.): Report Info -> Final calculated benefits. Goal -> Inform of primary outcomes. Viz/Presentation -> Large text in "Metric Cards". Interaction -> Numbers update live. Justification -> Highlights the most important results. Library/Method -> Vanilla JS.
+        - Calculation Formulas: Report Info -> Prose description of calculations. Goal -> Organize and explain logic transparently. Viz/Presentation -> Expandable text sections. Interaction -> Click to reveal detailed formula with live values. Justification -> Hides complexity by default (progressive disclosure) while providing on-demand transparency. Library/Method -> Vanilla JS.
+        - Assumptions: Report Info -> Fixed values from customer data/research. Goal -> Build trust by revealing constants. Viz/Presentation -> Toggleable section with a clear list. Interaction -> Click to show/hide. Justification -> Separates fixed data from user inputs for clarity. Library/Method -> Vanilla JS.
+        - CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F9F7F5;
+            color: #333;
+        }
+        .calculator-card {
+            background-color: white;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: all 0.3s ease-in-out;
+        }
+        .metric-card {
+            background-color: #F0F3F8;
+            border-radius: 0.75rem;
+            padding: 1rem;
+            text-align: center;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #E0E0E0;
+            border-radius: 5px;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity .2s;
+        }
+        input[type="range"]:hover {
+            opacity: 1;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #007AFF;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #007AFF;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        details > summary {
+            list-style: none;
+            cursor: pointer;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-6 md:p-8">
+    <div class="max-w-7xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">How We Calculate Your Savings</h1>
+            <p class="mt-2 text-lg text-gray-600 max-w-3xl mx-auto">This interactive tool provides a transparent look into the methodology behind our savings calculator. Adjust the sliders on the left to see how your business inputs affect the potential savings on the right.</p>
+        </header>
+
+        <main class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <section id="inputs" class="calculator-card p-6">
+                <h2 class="text-2xl font-bold mb-6 text-gray-700">Your Business Details</h2>
+                
+                <div class="space-y-6">
+                    <div>
+                        <label for="engineers" class="flex justify-between font-medium text-gray-700"><span>Field Engineers</span><span class="font-bold text-blue-600" id="engineers-value">19</span></label>
+                        <input type="range" id="engineers" min="1" max="100" value="19" class="w-full mt-2">
+                    </div>
+                    <div>
+                        <label for="jobsPerDay" class="flex justify-between font-medium text-gray-700"><span>Jobs per Engineer/Day</span><span class="font-bold text-blue-600" id="jobsPerDay-value">5</span></label>
+                        <input type="range" id="jobsPerDay" min="1" max="15" value="5" step="1" class="w-full mt-2">
+                    </div>
+                    <div>
+                        <label for="revenuePerJob" class="flex justify-between font-medium text-gray-700"><span>Average Revenue per Job (£)</span><span class="font-bold text-blue-600" id="revenuePerJob-value">300</span></label>
+                        <input type="range" id="revenuePerJob" min="50" max="1000" value="300" step="10" class="w-full mt-2">
+                    </div>
+                    <div>
+                        <label for="engineerSalary" class="flex justify-between font-medium text-gray-700"><span>Engineer Avg. Salary (£)</span><span class="font-bold text-blue-600" id="engineerSalary-value">35306</span></label>
+                        <input type="range" id="engineerSalary" min="20000" max="60000" value="35306" step="500" class="w-full mt-2">
+                    </div>
+                     <div>
+                        <label for="officeStaff" class="flex justify-between font-medium text-gray-700"><span>Office Staff</span><span class="font-bold text-blue-600" id="officeStaff-value">6</span></label>
+                        <input type="range" id="officeStaff" min="1" max="50" value="6" class="w-full mt-2">
+                    </div>
+                    <div>
+                        <label for="officeSalary" class="flex justify-between font-medium text-gray-700"><span>Office Staff Avg. Salary (£)</span><span class="font-bold text-blue-600" id="officeSalary-value">24686</span></label>
+                        <input type="range" id="officeSalary" min="18000" max="50000" value="24686" step="500" class="w-full mt-2">
+                    </div>
+                </div>
+
+                <div class="mt-8 bg-gray-50 rounded-lg p-4">
+                    <h3 class="font-medium text-gray-700">Key Assumptions</h3>
+                    <p class="mt-2 text-sm text-gray-600">These assumptions are based on a statistically significant dataset from anonymised BigChange customers, with outliers removed to ensure accuracy.</p>
+                    <div id="assumptions-list" class="mt-4 text-sm text-gray-600 space-y-2">
+                    </div>
+                </div>
+                <div class="mt-8">
+                    <h3 class="text-xl font-bold mb-4 text-gray-700">See Our Customer Success Stories</h3>
+                    <p class="text-gray-600 text-sm mb-4">See how real businesses like yours have achieved significant savings and improved efficiency with BigChange. Our case studies highlight the tangible results our customers experience every day.</p>
+                    <a href="https://www.bigchange.com/success-stories" target="_blank" class="block w-full text-center py-3 px-6 rounded-lg font-semibold text-white bg-blue-600 hover:bg-blue-700 transition duration-300">
+                        Explore Case Studies
+                    </a>
+                </div>
+            </section>
+
+            <section id="outputs" class="space-y-8">
+                <div class="calculator-card p-6">
+                    <h2 class="text-2xl font-bold mb-4 text-gray-700 text-center">Your Estimated Annual Savings</h2>
+                     <div class="text-center">
+                        <p class="text-5xl font-bold text-green-600" id="total-savings">£0</p>
+                        <p class="text-gray-500">Total Annual Business Benefit</p>
+                    </div>
+                    <div class="mt-6">
+                        <div class="chart-container" style="position: relative; height:250px; max-height:250px; width:100%; max-width:400px; margin:auto;">
+                            <canvas id="savingsChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="metric-card">
+                        <p class="text-sm text-gray-500">Potential Extra Jobs/Year</p>
+                        <p class="text-2xl font-bold text-gray-800" id="extra-jobs">0</p>
+                    </div>
+                    <div class="metric-card">
+                        <p class="text-sm text-gray-500">Potential Extra Revenue/Year</p>
+                        <p class="text-2xl font-bold text-gray-800" id="extra-revenue">£0</p>
+                    </div>
+                     <div class="metric-card">
+                        <p class="text-sm text-gray-500">BigChange Cost per Job</p>
+                        <p class="text-2xl font-bold text-gray-800" id="cost-per-job">£0.00</p>
+                    </div>
+                    <div class="metric-card">
+                        <p class="text-sm text-gray-500">BigChange Saving per Job</p>
+                        <p class="text-2xl font-bold text-gray-800" id="saving-per-job">£0.00</p>
+                    </div>
+                </div>
+
+                <div class="calculator-card p-6 space-y-4">
+                    <h3 class="text-xl font-bold text-gray-700">Calculation Breakdown</h3>
+                    <p class="text-gray-600 text-sm">The percentages and assumptions used in these calculations are based on anonymised, real-world data from over a third of the BigChange customer base, ensuring our estimates are grounded in proven results.</p>
+                    <p class="mt-2 text-gray-600 text-sm">This section explains how we arrive at your estimated savings. The values below are calculated live based on your inputs and our underlying data-driven assumptions. Expand each category to see the details.</p>
+                    <details open class="bg-gray-50 rounded-lg p-4">
+                        <summary class="flex justify-between items-center font-medium text-gray-700">
+                            <span>Improved Engineer Productivity</span>
+                            <span class="font-bold text-green-600" id="engineer-savings-total">£0</span>
+                        </summary>
+                        <p class="mt-2 text-sm text-gray-600" id="engineer-calc-details">Calculation details here.</p>
+                    </details>
+                     <details open class="bg-gray-50 rounded-lg p-4">
+                        <summary class="flex justify-between items-center font-medium text-gray-700">
+                            <span>Improved Office Productivity</span>
+                            <span class="font-bold text-green-600" id="office-savings-total">£0</span>
+                        </summary>
+                        <p class="mt-2 text-sm text-gray-600" id="office-calc-details">Calculation details here.</p>
+                    </details>
+                     <details open class="bg-gray-50 rounded-lg p-4">
+                        <summary class="flex justify-between items-center font-medium text-gray-700">
+                            <span>Fuel Savings</span>
+                            <span class="font-bold text-green-600" id="fuel-savings-total">£0</span>
+                        </summary>
+                        <p class="mt-2 text-sm text-gray-600" id="fuel-calc-details">Calculation details here.</p>
+                    </details>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const assumptions = {
+                avgJobDriveTimeMins: 47.95,
+                avgJobDurationMins: 52.75,
+                avgDistancePerJobMiles: 24.26,
+                avgMpg: 30.8,
+                avgFuelCostPerLitrePence: 170.35,
+                jobDurationSavingPercent: 0.0922,
+                jobDriveTimeSavingPercent: 0.1054,
+                jobDistanceSavingPercent: 0.1051,
+                backOfficeSavingPercent: 0.2454,
+                licenseCostPerMonth: 79.95,
+                workingDaysPerMonth: 19
+            };
+
+            const inputs = {
+                engineers: document.getElementById('engineers'),
+                jobsPerDay: document.getElementById('jobsPerDay'),
+                revenuePerJob: document.getElementById('revenuePerJob'),
+                engineerSalary: document.getElementById('engineerSalary'),
+                officeStaff: document.getElementById('officeStaff'),
+                officeSalary: document.getElementById('officeSalary'),
+            };
+
+            const valueSpans = {
+                engineers: document.getElementById('engineers-value'),
+                jobsPerDay: document.getElementById('jobsPerDay-value'),
+                revenuePerJob: document.getElementById('revenuePerJob-value'),
+                engineerSalary: document.getElementById('engineerSalary-value'),
+                officeStaff: document.getElementById('officeStaff-value'),
+                officeSalary: document.getElementById('officeSalary-value'),
+            };
+            
+            const outputs = {
+                totalSavings: document.getElementById('total-savings'),
+                engineerSavingsTotal: document.getElementById('engineer-savings-total'),
+                officeSavingsTotal: document.getElementById('office-savings-total'),
+                fuelSavingsTotal: document.getElementById('fuel-savings-total'),
+                extraJobs: document.getElementById('extra-jobs'),
+                extraRevenue: document.getElementById('extra-revenue'),
+                costPerJob: document.getElementById('cost-per-job'),
+                savingPerJob: document.getElementById('saving-per-job'),
+                engineerCalcDetails: document.getElementById('engineer-calc-details'),
+                officeCalcDetails: document.getElementById('office-calc-details'),
+                fuelCalcDetails: document.getElementById('fuel-calc-details'),
+            };
+
+            function formatCurrency(value) {
+                return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+            }
+            
+            function formatNumber(value) {
+                 return new Intl.NumberFormat('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+            }
+
+            function populateAssumptions() {
+                const list = document.getElementById('assumptions-list');
+                list.innerHTML = `
+                    <p><strong>Avg. Job Drive Time:</strong> ${assumptions.avgJobDriveTimeMins.toFixed(2)} mins</p>
+                    <p><strong>Avg. Job Work Duration:</strong> ${assumptions.avgJobDurationMins.toFixed(2)} mins</p>
+                    <p><strong>Avg. Job Distance:</strong> ${assumptions.avgDistancePerJobMiles.toFixed(2)} miles</p>
+                    <p><strong>Job Drive Time Saving:</strong> ${(assumptions.jobDriveTimeSavingPercent * 100).toFixed(2)}%</p>
+                    <p><strong>Job Work Duration Saving:</strong> ${(assumptions.jobDurationSavingPercent * 100).toFixed(2)}%</p>
+                    <p><strong>Back Office Productivity Saving:</strong> ${(assumptions.backOfficeSavingPercent * 100).toFixed(2)}%</p>
+                    <p><strong>Fuel Distance Saving:</strong> ${(assumptions.jobDistanceSavingPercent * 100).toFixed(2)}%</p>
+                    <p><strong>Avg. Vehicle MPG:</strong> ${assumptions.avgMpg}</p>
+                    <p><strong>Diesel Cost:</strong> £${(assumptions.avgFuelCostPerLitrePence / 100).toFixed(2)} / litre</p>
+                `;
+            }
+
+            const ctx = document.getElementById('savingsChart').getContext('2d');
+            const savingsChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Engineer Productivity', 'Office Productivity', 'Fuel Savings'],
+                    datasets: [{
+                        data: [0, 0, 0],
+                        backgroundColor: ['#007AFF', '#34C759', '#FF9500'],
+                        borderColor: '#FFFFFF',
+                        borderWidth: 2,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            function calculateAndDisplay() {
+                const values = {};
+                for (const key in inputs) {
+                    values[key] = parseFloat(inputs[key].value);
+                    if(key === 'engineerSalary' || key === 'officeSalary' || key === 'revenuePerJob') {
+                         valueSpans[key].textContent = formatCurrency(values[key]);
+                    } else {
+                         valueSpans[key].textContent = values[key];
+                    }
+                }
+
+                const dailyDriveHours = (values.jobsPerDay * assumptions.avgJobDriveTimeMins) / 60;
+                const dailyWorkHours = (values.jobsPerDay * assumptions.avgJobDurationMins) / 60;
+                
+                const dailyDriveTimeSaved = dailyDriveHours * assumptions.jobDriveTimeSavingPercent;
+                const dailyWorkTimeSaved = dailyWorkHours * assumptions.jobDurationSavingPercent;
+                const totalDailyTimeSavedHours = dailyDriveTimeSaved + dailyWorkTimeSaved;
+
+                const engineerProductivitySavings = (totalDailyTimeSavedHours / 8) * values.engineerSalary * values.engineers;
+                
+                const officeProductivitySavings = values.officeSalary * values.officeStaff * assumptions.backOfficeSavingPercent;
+
+                const totalAnnualMiles = values.jobsPerDay * assumptions.avgDistancePerJobMiles * assumptions.workingDaysPerMonth * 12;
+                const totalAnnualGallons = totalAnnualMiles / assumptions.avgMpg;
+                const totalAnnualLitres = totalAnnualGallons * 4.54609;
+                const totalAnnualFuelCost = (totalAnnualLitres * (assumptions.avgFuelCostPerLitrePence / 100)) * values.engineers;
+                const fuelSavings = totalAnnualFuelCost * assumptions.jobDistanceSavingPercent;
+                
+                const totalAnnualBenefit = engineerProductivitySavings + officeProductivitySavings + fuelSavings;
+                
+                const totalTimePerJobHours = (assumptions.avgJobDriveTimeMins + assumptions.avgJobDurationMins) / 60;
+                const dailyExtraJobsPerEngineer = totalDailyTimeSavedHours / totalTimePerJobHours;
+                const annualExtraJobs = dailyExtraJobsPerEngineer * values.engineers * assumptions.workingDaysPerMonth * 12;
+
+                const annualExtraRevenue = annualExtraJobs * values.revenuePerJob;
+
+                const dailyBigChangeCost = ((values.engineers + values.officeStaff) * assumptions.licenseCostPerMonth) / assumptions.workingDaysPerMonth;
+                const totalDailyJobs = values.jobsPerDay * values.engineers;
+                const bigChangeCostPerJob = totalDailyJobs > 0 ? dailyBigChangeCost / totalDailyJobs : 0;
+                
+                const totalAnnualJobs = totalDailyJobs * assumptions.workingDaysPerMonth * 12;
+                const bigChangeSavingPerJob = totalAnnualJobs > 0 ? totalAnnualBenefit / totalAnnualJobs : 0;
+
+
+                outputs.totalSavings.textContent = formatCurrency(totalAnnualBenefit);
+                outputs.engineerSavingsTotal.textContent = formatCurrency(engineerProductivitySavings);
+                outputs.officeSavingsTotal.textContent = formatCurrency(officeProductivitySavings);
+                outputs.fuelSavingsTotal.textContent = formatCurrency(fuelSavings);
+                outputs.extraJobs.textContent = formatNumber(annualExtraJobs);
+                outputs.extraRevenue.textContent = formatCurrency(annualExtraRevenue);
+                outputs.costPerJob.textContent = formatCurrency(bigChangeCostPerJob).replace('£', '£ ') + '.00';
+                outputs.savingPerJob.textContent = formatCurrency(bigChangeSavingPerJob).replace('£', '£ ') + '.00';
+
+
+                outputs.engineerCalcDetails.innerHTML = `We estimate each of your <strong>${values.engineers} engineers</strong> could save <strong>${(totalDailyTimeSavedHours * 60).toFixed(0)} mins/day</strong>. This is based on saving ${ (assumptions.jobDriveTimeSavingPercent*100).toFixed(1) }% on driving time and ${ (assumptions.jobDurationSavingPercent*100).toFixed(1) }% on job duration. Annually, this time saving translates to a productivity gain worth <strong>${formatCurrency(engineerProductivitySavings)}</strong>.`;
+                outputs.officeCalcDetails.innerHTML = `Based on our data, BigChange can improve back-office efficiency by around <strong>${(assumptions.backOfficeSavingPercent * 100).toFixed(1)}%</strong>. For your team of <strong>${values.officeStaff}</strong> with an average salary of <strong>${formatCurrency(values.officeSalary)}</strong>, this represents an annual productivity saving of <strong>${formatCurrency(officeProductivitySavings)}</strong>.`;
+                outputs.fuelCalcDetails.innerHTML = `Smarter routing can reduce travel distance. We estimate a <strong>${(assumptions.jobDistanceSavingPercent*100).toFixed(1)}% reduction</strong>. For <strong>${values.engineers} engineers</strong> covering an estimated <strong>${formatNumber(totalAnnualMiles * values.engineers)} miles/year</strong>, this could save <strong>${formatCurrency(fuelSavings)}</strong> in fuel costs.`;
+
+                savingsChart.data.datasets[0].data = [engineerProductivitySavings, officeProductivitySavings, fuelSavings];
+                savingsChart.update();
+            }
+
+            for (const key in inputs) {
+                inputs[key].addEventListener('input', calculateAndDisplay);
+            }
+
+            populateAssumptions();
+            calculateAndDisplay();
+        });
+    </script>
+</body>
+</html>
